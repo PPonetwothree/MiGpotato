@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { memo } from 'react';
+import React, { memo } from 'react';
 import { Marker, Popup, Polyline } from 'react-leaflet';
 import L from 'leaflet';
 import { useAppStore } from '../../../store/useAppStore';
@@ -41,7 +41,7 @@ export default memo(function PortLayer() {
   return (
     <>
       {MAJOR_PORTS.map(p => (
-        <g key={p.id}>
+        <React.Fragment key={p.id}>
           {/* Dotted shipping lane approach line */}
           <Polyline
             positions={[getAnchor(p), [p.lat, p.lng]]}
@@ -60,7 +60,7 @@ export default memo(function PortLayer() {
               </div>
             </Popup>
           </Marker>
-        </g>
+        </React.Fragment>
       ))}
     </>
   );

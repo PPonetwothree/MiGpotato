@@ -1,5 +1,4 @@
-// @ts-nocheck
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import MapEngine from './components/MapEngine';
 import LayerControlPanel from './components/LayerControlPanel';
@@ -9,11 +8,61 @@ import TimeScrubber from './components/TimeScrubber';
 import StatsBar from './components/StatsBar';
 import LoadingScreen from './components/LoadingScreen';
 import MapLayerToggle from './components/Controls/MapLayerToggle';
+import SourceStatusPanel from './components/SourceStatusPanel';
+import AlertsPanel from './components/AlertsPanel';
+import { sseClient } from './services/sseClient';
+import { useSourceHealthStore } from './store/useSourceHealthStore';
+import { useAlertsStore } from './store/useAlertsStore';
+import { flightAnimController } from './services/flightAnimationController';
+import { vesselAnimController } from './services/vesselAnimationController';
+import type { NormalizedEnvelope, HealthPayload } from './types/normalized';
 
-const qc = new QueryClient({ defaultOptions: { queries: { retry: 2, refetchOnWindowFocus: false } } });
+const qc = new QueryClient({
+  defaultOptions: { queries: { retry: 2, refetchOnWindowFocus: false } },
+});
 
 export default function App() {
   const [loaded, setLoaded] = useState(false);
+  const { setSnapshots, setSseConnected } = useSourceHealthStore();
+  const { evaluate } = useAlertsStore();
+
+  // ── Wire SSE client once the app is loaded ──────────────────────────────────
+  useEffect(() => {
+    if (!loaded) return;
+
+    sseClient.enable();
+
+    // Health updates → source health store
+    const offHealth = sseClient.onHealth(({ sources }) => {
+      setSnapshots(sources as Partial<HealthPayload>);
+      setSseConnected(true);
+    });
+
+    // Flight updates → animation controller (bypasses React state entirely)
+    const offFlights = sseClient.on<Record<string, unknown>>('flights', (env: NormalizedEnvelope<Record<string, unknown>>) => {
+      flightAnimController.onNewPollData(env.data as Parameters<typeof flightAnimController.onNewPollData>[0]);
+      evaluate('flights', env.data);
+    });
+
+    // Vessel updates → animation controller
+    const offVessels = sseClient.on<Record<string, unknown>>('vessels', (env: NormalizedEnvelope<Record<string, unknown>>) => {
+      vesselAnimController.onNewPollData(env.data as Parameters<typeof vesselAnimController.onNewPollData>[0]);
+      evaluate('vessels', env.data);
+    });
+
+    // Earthquake/wildfire/AQI/solar updates → alert evaluation
+    const offQuakes = sseClient.on<Record<string, unknown>>('earthquakes', (env) => evaluate('earthquakes', env.data));
+    const offFires  = sseClient.on<Record<string, unknown>>('wildfires',   (env) => evaluate('wildfires', env.data));
+    const offAqi    = sseClient.on<Record<string, unknown>>('aqi',         (env) => evaluate('aqi', env.data));
+    const offSolar  = sseClient.on<Record<string, unknown>>('solar',       (env) => evaluate('solar', env.data));
+
+    return () => {
+      offHealth(); offFlights(); offVessels();
+      offQuakes(); offFires(); offAqi(); offSolar();
+      sseClient.disconnect();
+      setSseConnected(false);
+    };
+  }, [loaded]);
 
   return (
     <QueryClientProvider client={qc}>
@@ -25,7 +74,7 @@ export default function App() {
           <MapEngine />
         </div>
 
-        {/* ── Header — z-index 1100 ────────────────────────────── */}
+        {/* ── Header ──────────────────────────────────────────────── */}
         <header style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 54, background: 'rgba(4,5,14,0.96)', backdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(56,139,253,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 20px', zIndex: 1100 }}>
           {/* Logo */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -36,8 +85,8 @@ export default function App() {
               <circle cx="23" cy="6" r="2.5" fill="#f78166" style={{ filter: 'drop-shadow(0 0 6px #f78166)' }} />
             </svg>
             <div>
-              <div style={{ fontFamily: 'Syne, sans-serif', fontSize: 16, fontWeight: 800, letterSpacing: '0.18em', color: '#fff', lineHeight: 1 }}>SCYTHEWELL</div>
-              <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 8.5, letterSpacing: '0.25em', color: 'rgba(56,139,253,0.7)', lineHeight: 1 }}>INTELLIGENCE</div>
+              <div style={{ fontFamily: 'Space Grotesk, Syne, sans-serif', fontSize: 16, fontWeight: 800, letterSpacing: '0.18em', color: '#fff', lineHeight: 1 }}>SCYTHEWELL</div>
+              <div style={{ fontFamily: 'Orbitron, JetBrains Mono, monospace', fontSize: 8, letterSpacing: '0.28em', color: 'rgba(56,139,253,0.7)', lineHeight: 1 }}>INTELLIGENCE</div>
             </div>
           </div>
 
@@ -54,7 +103,7 @@ export default function App() {
           </div>
         </header>
 
-        {/* ── Left: Layer Control ─────────────────────────────────── */}
+        {/* ── Left: Layer Control ──────────────────────────────────── */}
         <LayerControlPanel />
 
         {/* ── Right: Detail Panel ─────────────────────────────────── */}
@@ -63,7 +112,10 @@ export default function App() {
         {/* ── Right top: Solar HUD ────────────────────────────────── */}
         <SolarHUD />
 
-        {/* ── Bottom center: Time Scrubber ────────────────────────── */}
+        {/* ── Alerts Panel (top-right, above detail) ──────────────── */}
+        <AlertsPanel />
+
+        {/* ── Bottom center: Time Scrubber ─────────────────────────── */}
         <div style={{ position: 'absolute', bottom: 32, left: 0, right: 0, display: 'flex', justifyContent: 'center', zIndex: 1000, pointerEvents: 'none' }}>
           <div style={{ pointerEvents: 'auto', width: '100%', maxWidth: 680, padding: '0 14px' }}>
             <TimeScrubber />
@@ -72,6 +124,9 @@ export default function App() {
 
         {/* ── Bottom bar: Stats ───────────────────────────────────── */}
         <StatsBar />
+
+        {/* ── Bottom right: Source Status Panel ──────────────────── */}
+        <SourceStatusPanel />
       </div>
 
       <style>{`

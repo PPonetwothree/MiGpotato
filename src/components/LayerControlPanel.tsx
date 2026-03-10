@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import type { LayerKey } from '../types';
 
+// Layers UI-listed but not yet implemented on the map
+const STUB_LAYERS = new Set<LayerKey>(['cyclones', 'tsunamis', 'volcanoes', 'floods', 'weather_radar']);
+
 type LayerDef = { key: LayerKey; label: string; color: string; icon: string };
 type Group = { title: string; color: string; layers: LayerDef[] };
 
@@ -63,9 +66,10 @@ export default function LayerControlPanel() {
               const on = activeLayers[l.key];
               return (
                 <label key={l.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 8px', borderRadius: 6, cursor: 'pointer', background: on ? `${l.color}0d` : 'transparent', marginBottom: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{ fontSize: 12 }}>{l.icon}</span>
                     <span style={{ fontFamily: 'Inter, sans-serif', fontSize: 11, color: on ? '#fff' : 'rgba(255,255,255,0.4)' }}>{l.label}</span>
+                    {STUB_LAYERS.has(l.key) && <span style={{ fontSize: 7, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.1em', color: 'rgba(255,200,50,0.55)', background: 'rgba(255,200,50,0.07)', border: '1px solid rgba(255,200,50,0.2)', borderRadius: 3, padding: '1px 4px', marginLeft: 2 }}>SOON</span>}
                   </div>
                   <div onClick={() => toggleLayer(l.key)} style={{ width: 30, height: 16, borderRadius: 8, background: on ? l.color : 'rgba(255,255,255,0.1)', position: 'relative', cursor: 'pointer', transition: 'background 0.2s', boxShadow: on ? `0 0 8px ${l.color}60` : 'none', flexShrink: 0 }}>
                     <div style={{ position: 'absolute', top: 2, left: on ? 14 : 2, width: 12, height: 12, borderRadius: '50%', background: '#fff', transition: 'left 0.2s', boxShadow: '0 1px 3px rgba(0,0,0,0.4)' }} />

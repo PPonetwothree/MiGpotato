@@ -3,9 +3,10 @@ import { fetchSolarData } from '../services/solarService';
 import { useAppStore } from '../store/useAppStore';
 
 export default function SolarHUD() {
-  const { activeLayers } = useAppStore();
+  const { activeLayers, selectedObject } = useAppStore();
   const { data: solar } = useQuery({ queryKey: ['solar'], queryFn: fetchSolarData, refetchInterval: 300000, enabled: activeLayers.solar, staleTime: 300000 });
   if (!activeLayers.solar) return null;
+  const detailPanelOpen = selectedObject !== null;
   const kp = (solar as any)?.kp ?? 0;
   const storm = (solar as any)?.stormAlert ?? false;
   const flareClass = (solar as any)?.flareClass ?? 'A';
@@ -13,7 +14,7 @@ export default function SolarHUD() {
   const kpColor = kp > 7 ? '#ef4444' : kp > 5 ? '#f97316' : kp > 3 ? '#eab308' : '#4ade80';
   const flareColor = flareClass === 'X' ? '#ef4444' : flareClass === 'M' ? '#f97316' : flareClass === 'C' ? '#eab308' : '#60a5fa';
   return (
-    <div style={{ position: 'absolute', top: 60, right: activeLayers.sat_irnss || activeLayers.earthquakes ? 330 : 12, width: 210, background: 'rgba(6,8,16,0.95)', backdropFilter: 'blur(20px)', border: storm ? '1px solid rgba(239,68,68,0.4)' : '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '12px 14px', zIndex: 1000, boxShadow: storm ? '0 0 30px rgba(239,68,68,0.2)' : '0 16px 48px rgba(0,0,0,0.6)' }}>
+    <div style={{ position: 'absolute', top: 60, right: detailPanelOpen ? 330 : 12, width: 210, background: 'rgba(6,8,16,0.95)', backdropFilter: 'blur(20px)', border: storm ? '1px solid rgba(239,68,68,0.4)' : '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '12px 14px', zIndex: 1000, boxShadow: storm ? '0 0 30px rgba(239,68,68,0.2)' : '0 16px 48px rgba(0,0,0,0.6)', transition: 'right 0.3s ease' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
         <span style={{ fontSize: 14 }}>☀</span>
         <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 9, letterSpacing: '0.2em', color: 'rgba(255,255,255,0.4)' }}>SPACE WEATHER</span>

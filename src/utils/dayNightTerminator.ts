@@ -56,3 +56,9 @@ export function generateNightPolygon(date: Date, steps = 180): [number, number][
   }
   return points;
 }
+
+export function isNorthPoleInNight(date: Date): boolean {
+  const { lat: subsolarLat } = getSubsolarPoint(date);
+  // North pole is dark when the sun is in the southern hemisphere.
+  return subsolarLat < 0;
+}

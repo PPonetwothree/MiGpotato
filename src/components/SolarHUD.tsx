@@ -4,7 +4,7 @@ import { useAppStore } from '../store/useAppStore';
 
 export default function SolarHUD() {
   const { activeLayers, selectedObject } = useAppStore();
-  const { data: solar } = useQuery({ queryKey: ['solar'], queryFn: fetchSolarData, refetchInterval: 300000, enabled: activeLayers.solar, staleTime: 300000 });
+  const { data: solar } = useQuery({ queryKey: ['solar'], queryFn: fetchSolarData, refetchInterval: 60000, enabled: activeLayers.solar, staleTime: 60000 });
   if (!activeLayers.solar) return null;
   const detailPanelOpen = selectedObject !== null;
   const kp = (solar as any)?.kp ?? 0;

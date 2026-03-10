@@ -1,16 +1,21 @@
 // @ts-nocheck
 import { memo, useEffect, useState } from 'react';
 import { Polygon } from 'react-leaflet';
-import { generateNightPolygon } from '../../../utils/dayNightTerminator';
+import { generateNightPolygon, isNorthPoleInNight } from '../../../utils/dayNightTerminator';
 import { useAppStore } from '../../../store/useAppStore';
 
 export default memo(function DayNightLayer() {
   const { activeLayers } = useAppStore();
   const [pts, setPts] = useState<[number, number][]>([]);
+  const [northPoleNight, setNorthPoleNight] = useState(false);
 
   useEffect(() => {
     if (!activeLayers.day_night) return;
-    const update = () => setPts(generateNightPolygon(new Date()));
+    const update = () => {
+      const now = new Date();
+      setPts(generateNightPolygon(now));
+      setNorthPoleNight(isNorthPoleInNight(now));
+    };
     update();
     const t = setInterval(update, 60000);
     return () => clearInterval(t);
@@ -18,11 +23,10 @@ export default memo(function DayNightLayer() {
 
   if (!activeLayers.day_night || pts.length === 0) return null;
 
-  // Build night polygon: terminator points + poles extend to fill night hemisphere
-  const lat0 = pts[0]?.[0] ?? 0;
-  const polePts: [number, number][] = lat0 > 0
-    ? [...pts, [90, 180], [90, -180]]   // night is in north
-    : [...pts, [-90, 180], [-90, -180]]; // night is in south
+  // Build night polygon: terminator points + poles extend to fill night hemisphere.
+  const polePts: [number, number][] = northPoleNight
+    ? [...pts, [90, 180], [90, -180]]
+    : [...pts, [-90, 180], [-90, -180]];
 
   return (
     <Polygon
